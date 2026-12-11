@@ -1,5 +1,75 @@
 # Changelog
 
+## [2.7.0] - 2026-12-08
+
+### Run-TenantUserConfigAudit.ps1
+
+- Added a separate Entra sign-in and selected Microsoft 365 user-activity SOC review stream.
+- Added explainable flags for sign-in risk/failure patterns, legacy mail protocols, inbox forwarding, sharing, identity/application changes, and high-volume file activity.
+- Added selectable review windows, source coverage notes, CSV export, and email summary.
+- Requires `AuditLog.Read.All` and an Entra ID P1 or P2 license for sign-in log retrieval.
+
+### Documentation
+
+- Documented user-activity review usage, flag rules, permissions, and sign-in retention limits.
+
+## [2.6.2] - 2026-12-08
+
+### Run-TenantConfigAudit.ps1
+
+- Populate `Workload` from the Graph `service` field with audit-data and record-type fallbacks.
+- Add `AuditRecordType` to preserve the detailed Graph audit event type in CSV exports.
+
+### Documentation
+
+- Documented workload source precedence and the additional audit record type field.
+
+## [2.6.1] - 2026-12-08
+
+### Run-TenantConfigAudit.ps1
+
+- Use the readable rule name in `New-TransportRule` and `Set-TransportRule` notes, omit the redundant identity GUID, and preserve other setting changes.
+
+## [2.6.0] - 2026-12-08
+
+### Run-TenantConfigAudit.ps1
+
+- Parse Conditional Access `PolicyDetail` values and identify added or removed users in policy include/exclude lists.
+- Resolve Conditional Access policy IDs to display names and cache the responses with other directory lookups.
+- Added `Policy.Read.All` as an app permission for Conditional Access policy-name lookups.
+
+### Documentation
+
+- Documented the Conditional Access permission and policy/user note summaries.
+
+## [2.5.1] - 2026-12-08
+
+### Run-TenantConfigAudit.ps1
+
+- Use the readable target name in `Remove-TransportRule` notes and omit the redundant identity GUID while retaining other setting details.
+
+## [2.5.0] - 2026-12-08
+
+### Run-TenantConfigAudit.ps1
+
+- Cache successful directory identity responses locally for 30 days and skip Graph lookups for cached IDs.
+
+### Documentation
+
+- Documented identity cache lifetime and manual refresh.
+
+## [2.4.0] - 2026-12-07
+
+### Run-TenantConfigAudit.ps1
+
+- Added email dashboard tables counting records by admin user, operation, and client IP.
+- Improved audit notes by resolving identity GUIDs to directory display names when available.
+- Added `Directory.Read.All` as a required app permission for directory-object lookups.
+
+### Documentation
+
+- Documented the identity lookup permission, dashboard, and lookup fallback behavior.
+
 ## [2.3.0] - 2026-12-07
 
 ### Run-TenantConfigAudit.ps1

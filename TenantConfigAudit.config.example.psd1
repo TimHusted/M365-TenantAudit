@@ -1,10 +1,10 @@
 # Copy this file to TenantConfigAudit.config.psd1 and populate the values.
-# Keep the populated file beside each script that runs; Run-TenantConfigAudit.ps1
-# also needs a copy in its working directory. The populated file is Git-ignored.
+# Keep the populated file beside each script that runs; both audit scripts
+# need a copy in their working directories. The populated file is Git-ignored.
 # Do not put passwords or private keys in this file.
 @{
     # Tenant and app-registration identifiers used for app-only Graph auth by
-    # Run-TenantConfigAudit.ps1. ClientId is also used by
+    # audit scripts. ClientId is also used by
     # Setup-ExchangeAuditMailbox.ps1 when restricting the app's mailbox access.
     Tenant = @{
         # Microsoft Entra tenant (directory) ID.
@@ -16,7 +16,7 @@
         CertificateThumbprint = "SET-CERTIFICATE-THUMBPRINT"
     }
 
-    # Mail addresses used by Run-TenantConfigAudit.ps1; SenderAddress is also
+    # Mail addresses used by both audit scripts; SenderAddress is also
     # used by Setup-ExchangeAuditMailbox.ps1 to create/check the sender mailbox.
     Mail = @{
         # Shared mailbox address used as the From address for the audit report.
@@ -37,11 +37,11 @@
         SecurityGroupSmtp = "sg-m365audit-senders@yourdomain.com"
     }
 
-    # Paths and logging/retention settings used by Run-TenantConfigAudit.ps1.
+    # Paths and logging/retention settings used by both audit scripts.
     # OutputDirectory is also used by Setup-AppServerEnvironment.ps1 for the
     # audit folder and exported public certificate.
     Audit = @{
-        # Runtime CSV/log directory; deploy Run-TenantConfigAudit.ps1 and its
+        # Runtime CSV/log directory; deploy both audit scripts and the
         # populated config here on the app server.
         OutputDirectory = "C:\AuditLogs"
         # Number of days to retain generated CSV and log files.

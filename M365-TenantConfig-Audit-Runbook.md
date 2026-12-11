@@ -10,10 +10,11 @@
 
 | Component / File | Execution Location | Purpose |
 | :--- | :--- | :--- |
-| **Entra ID App Registration** | Microsoft Entra Admin Center | Provides non-interactive Graph API access (`AuditLogsQuery.Read.All` & `Mail.Send`). |
+| **Entra ID App Registration** | Microsoft Entra Admin Center | Provides non-interactive Graph API access (`AuditLogsQuery.Read.All`, `AuditLog.Read.All`, `Directory.Read.All`, `Policy.Read.All` & `Mail.Send`). |
 | `Setup-ExchangeAuditMailbox.ps1` | Admin Workstation (`pwsh`) | Provisions the dedicated shared mailbox and locks down `Mail.Send` via `ApplicationAccessPolicy`. |
 | `Setup-AppServerEnvironment.ps1` | App Server (`pwsh` as Admin) | Installs Graph modules (`AllUsers`), generates `Cert:\LocalMachine\My` cert, and registers the Scheduled Task. |
 | `Run-TenantConfigAudit.ps1` | App Server (`Audit.OutputDirectory` from config) | Executes the asynchronous 180-day Graph query, filters system accounts, exports CSV, and emails report. |
+| `Run-TenantUserConfigAudit.ps1` | App Server (`Audit.OutputDirectory` from config) | Collects sign-ins and selected user activity, adds explainable flags, exports CSV, and emails summary. |
 | `TenantConfigAudit.config.example.psd1` | Repository root | Safe-to-commit template for shared tenant, mail, Exchange, audit, and app-server settings. |
 | `TenantConfigAudit.config.psd1` | Next to each script when run | Populated local configuration; ignored by Git and must be copied alongside scripts to each execution location. |
 | `README.md` | Repository root | Installation, operations, troubleshooting, and verification guidance. |
@@ -32,7 +33,7 @@ Copy-Item .\TenantConfigAudit.config.example.psd1 .\TenantConfigAudit.config.psd
 
 Edit the local file and set the tenant and application IDs, sender and recipient addresses, Exchange mailbox/group details, audit output settings, and app-server task identity. The certificate thumbprint can be filled in after Phase 3 generates the certificate. Do not commit the populated file; it is excluded by `.gitignore`. The config contains no passwords or private keys.
 
-Set `Audit.OutputDirectory` in your populated config to the folder you want to use. Copy this same populated config alongside the scripts on the admin workstation and app server. Deploy `Run-TenantConfigAudit.ps1` and its config copy to the configured output directory on the app server. This avoids separate per-script settings, but each machine still needs the current copy.
+Set `Audit.OutputDirectory` in your populated config to the folder you want to use. Copy this same populated config alongside the scripts on the admin workstation and app server. Deploy both `Run-TenantConfigAudit.ps1` and `Run-TenantUserConfigAudit.ps1`, with their config copy, to the configured output directory on the app server. This avoids separate per-script settings, but each machine still needs the current copy.
 
 ## Phase 1: Entra ID App Registration (One-Time)
 
@@ -45,14 +46,23 @@ Set `Audit.OutputDirectory` in your populated config to the folder you want to u
    - **Application (client) ID** (`Tenant.ClientId`)
    - **Directory (tenant) ID** (`Tenant.TenantId`)
 4. Navigate to **Manage > API permissions > Add a permission > Microsoft Graph > Application permissions**.
-5. Search for and add the following two permissions:
+5. Search for and add the following five permissions:
    - `AuditLogsQuery.Read.All` *(Allows asynchronous Unified Audit Log queries)*
+   - `AuditLog.Read.All` *(Allows reading Entra sign-in logs for the user-activity report)*
+   - `Directory.Read.All` *(Allows resolving identity GUIDs in audit notes to directory names)*
+   - `Policy.Read.All` *(Allows resolving Conditional Access policy names from policy IDs)*
    - `Mail.Send` *(Allows emailing the exported CSV report)*
-6. Click **Grant admin consent for [Your Organization]** and confirm both permissions show a green **Granted** status.
+6. Click **Grant admin consent for [Your Organization]** and confirm all five permissions show a green **Granted** status.
 
 > **Important:** Do not close the App Registration blade yet—you will upload the `.cer` public certificate here in Phase 4.
 >
 > The audit script uses the authenticated Graph REST API directly through `Invoke-MgGraphRequest`; it does not require `New-MgSecurityAuditLogQuery` or `Get-MgSecurityAuditLogQuery`.
+>
+> `Directory.Read.All` is used to look up directory objects referenced by identity-like audit values. If an identity cannot be resolved, its GUID remains in the notes and a warning is logged.
+>
+> `Policy.Read.All` is used to look up Conditional Access policy display names and is also required to retrieve policy names in report notes.
+>
+> Microsoft Graph sign-in logs require an Entra ID P1 or P2 license. Their available history depends on tenant retention; the user-activity script requests no more than the most recent 30 days of sign-ins.
 
 ---
 
@@ -168,12 +178,25 @@ Trigger the scheduled task manually on the Application Server to verify permissi
 Start-ScheduledTask -TaskName "M365 Tenant Config Audit"
 ```
 
+Run the separate user-activity review as needed:
+
+```powershell
+pwsh.exe -ExecutionPolicy Bypass -File .\Run-TenantUserConfigAudit.ps1 -ReviewDays 30
+```
+
+Use `-ReviewDays 90` for a quarterly Unified Audit Log review. The sign-in portion remains limited to the latest 30 days and actual tenant retention.
+
+`Setup-AppServerEnvironment.ps1` registers only the tenant-configuration audit task. Create a separate Task Scheduler task for recurring user-activity reviews, using the approved audit service identity and the deployed script path.
+
 *Note: Asynchronous Graph audit log queries typically take **2 to 10 minutes** to finish processing in Microsoft Purview before the CSV is downloaded and emailed.*
 
 ### 2. Verification Checklist
 - [ ] **Local Log:** Confirm `AuditRun_YYYYMMDD_HHMMSS.log` in the configured output directory shows `[INFORMATION] Successfully emailed audit report`.
-- [ ] **CSV Export:** Confirm `Graph_HumanAdmin_TenantConfig_Audit_YYYYMMDD_HHMMSS.csv` in the configured output directory is populated with human admin changes only.
-- [ ] **Change Details:** Review `Notes` for readable policy summaries; `ModifiedSettings` retains the raw property changes.
+- [ ] **CSV Export:** Confirm `Graph_HumanAdmin_TenantConfig_Audit_YYYYMMDD_HHMMSS.csv` in the configured output directory is populated with human admin changes only, and review `Workload` with `AuditRecordType` for service and event-type context.
+- [ ] **Change Details:** Review `Notes` for readable change summaries and resolved identity names; `ModifiedSettings` retains the raw property changes.
+- [ ] **Conditional Access:** Confirm updated policy notes include the policy display name and the names of users added to or removed from its include/exclude lists.
+- [ ] **Email Dashboard:** Confirm the email includes record counts by admin user, operation, and client IP.
+- [ ] **User Activity:** Review `UserActivity_SOC_Review_*.csv`, checking each `FlagReasons` value and the sign-in coverage note before treating an event as suspicious.
 - [ ] **Email Delivery:** Confirm the recipient mailbox (`Mail.RecipientAddress`) received the summary email with the CSV file attached.
 - [ ] **Task History:** In **Task Scheduler**, confirm **Last Run Result** reads `The operation completed successfully (0x0)`.
 
